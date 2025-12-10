@@ -370,17 +370,26 @@ export class WeixinArticleWorkflow
         return topContents;
       });
 
-      // 7. 生成文章
-      const { summaryTitle, mediaId, renderedTemplate } = await step.do(
-        "generate-article",
-        {
-          retries: { limit: 2, delay: "5 second", backoff: "exponential" },
-          timeout: "10 minutes",
-        },
-        async () => {
-          // 准备模板数据
-          const templateData: WeixinTemplate[] = processedContents.map(
-            (content) => ({
+      // 7. 逐篇生成并发布文章
+      await step.do("generate-and-publish-articles", {
+        retries: { limit: 2, delay: "5 second", backoff: "exponential" },
+        timeout: "20 minutes",
+      }, async () => {
+        logger.info(`[发布] 开始逐篇发布 ${processedContents.length} 篇文章`);
+
+        const publishProgress = new ProgressBar({
+          title: "文章发布进度",
+          total: processedContents.length,
+          clear: true,
+          display: ":title | :percent | :completed/:total | :time \n",
+        });
+        let publishCompleted = 0;
+
+        for (const content of processedContents) {
+          try {
+            // 7.1 准备单篇文章的模板数据
+            // 注意：虽然这里只传一篇，但 render 接口可能期望数组，我们构造一个单元素的数组
+            const templateData: WeixinTemplate[] = [{
               id: content.id,
               title: content.title,
               content: content.content,
@@ -389,56 +398,52 @@ export class WeixinArticleWorkflow
               metadata: content.metadata,
               keywords: content.metadata.keywords,
               media: content.media,
-            }),
-          );
+            }];
 
-          // 生成总标题
-          const title = await this.summarizer.generateTitle(
-            processedContents.map((c) => c.title).join(" | "),
-          ).then((t) => {
-            t = `${new Date().toLocaleDateString()} AI速递 | ${t}`;
-            return t.slice(0, 64);
-          });
+            // 7.2 生成标题 (直接使用文章标题)
+            const title = content.title || "今日AI资讯";
 
-          // 生成封面图片
-          const imageGenerator = await ImageGeneratorFactory.getInstance()
-            .getGenerator(ImageGeneratorType.ALIWANX_POSTER);
-          const imageUrl = await imageGenerator.generate({
-            title: title.split(" | ")[1].trim().slice(0, 30),
-            sub_title: new Date().toLocaleDateString() + " AI速递",
-            prompt_text_zh: `科技前沿资讯 | 人工智能新闻 | 每日AI快报 - ${
-              title.split(" | ")[1].trim().slice(0, 30)
-            }`,
-            generate_mode: "generate",
-            generate_num: 1,
-          });
+            // 7.3 生成封面图片
+            // 使用文章标题作为生成提示
+            const imageGenerator = await ImageGeneratorFactory.getInstance()
+              .getGenerator(ImageGeneratorType.GEMINI);
 
-          // 上传封面图片
-          const media = await this.publisher.uploadImage(imageUrl);
+            const imageUrl = await imageGenerator.generate({
+              title: title.slice(0, 20), // 限制长度
+              sub_title: "AI Trend News",
+              prompt_text_zh: `科技感, 人工智能, 新闻配图, 抽象背景 - ${title.slice(0, 50)}`,
+              generate_mode: "generate",
+              generate_num: 1,
+            });
 
-          // 渲染模板
-          const template = await this.renderer.render(templateData);
+            // 7.4 上传封面图片
+            const mediaId = await this.publisher.uploadImage(imageUrl);
 
-          return {
-            summaryTitle: title,
-            mediaId: media,
-            renderedTemplate: template,
-          };
-        },
-      );
+            // 7.5 渲染模板
+            const renderedTemplate = await this.renderer.render(templateData);
 
-      // 8. 发布文章
-      await step.do("publish-article", {
-        retries: { limit: 3, delay: "10 second", backoff: "exponential" },
-        timeout: "5 minutes",
-      }, async () => {
-        logger.info("[发布] 发布到微信公众号");
-        return await this.publisher.publish(
-          renderedTemplate,
-          summaryTitle,
-          summaryTitle,
-          mediaId,
-        );
+            // 7.6 发布文章
+            await this.publisher.publish(
+              renderedTemplate,
+              title,
+              title, // 摘要也用标题
+              mediaId,
+            );
+
+            logger.info(`[发布成功] 文章: ${title}`);
+
+            await publishProgress.render(++publishCompleted, {
+              title: `已发布: ${title.slice(0, 10)}...`,
+            });
+
+          } catch (err) {
+            logger.error(`[发布失败] 文章: ${content.title}`, err);
+            await this.notifier.error("文章发布失败", `标题: ${content.title}\n错误: ${err}`);
+            // 继续发布下一篇，不中断整个流程
+          }
+        }
+
+        return { publishedCount: publishCompleted };
       });
 
       // 9. 完成报告
@@ -530,8 +535,7 @@ export class WeixinArticleWorkflow
         );
         if (similarity >= 0.85) {
           logger.info(
-            `[去重] 发现重复内容: ${content.id}, 相似度: ${similarity}, 原内容: ${
-              existingVector.content?.slice(0, 50)
+            `[去重] 发现重复内容: ${content.id}, 相似度: ${similarity}, 原内容: ${existingVector.content?.slice(0, 50)
             }...`,
           );
           this.stats.duplicates++;

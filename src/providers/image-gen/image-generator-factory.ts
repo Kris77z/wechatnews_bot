@@ -7,6 +7,7 @@ import { TextLogoGenerator } from "@src/providers/image-gen/text-logo.ts";
 import { PDD920LogoGenerator } from "@src/providers/image-gen/pdd920-logo.ts";
 import { AliWanX21ImageGenerator } from "@src/providers/image-gen/aliyun/aliwanx2.1.image.ts";
 import { AliyunWanxPosterGenerator } from "@src/providers/image-gen/aliyun/aliwanx-poster.image-generator.ts";
+import { GeminiImageGenerator } from "@src/providers/image-gen/gemini/gemini.image-generator.ts";
 
 /**
  * 图片生成器工厂类
@@ -15,7 +16,7 @@ export class ImageGeneratorFactory {
   private static instance: ImageGeneratorFactory;
   private generators: Map<ImageGeneratorType, ImageGenerator> = new Map();
 
-  private constructor() {}
+  private constructor() { }
 
   /**
    * 获取工厂实例
@@ -63,6 +64,9 @@ export class ImageGeneratorFactory {
         break;
       case "ALIWANX_POSTER":
         generator = new AliyunWanxPosterGenerator();
+        break;
+      case "GEMINI":
+        generator = new GeminiImageGenerator();
         break;
       default:
         throw new Error(`不支持的图片生成器类型: ${type}`);

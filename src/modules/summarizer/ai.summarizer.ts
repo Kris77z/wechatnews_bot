@@ -63,7 +63,8 @@ export class AISummarizer implements ContentSummarizer {
         },
       ], {
         temperature: 0.7,
-        response_format: { type: "json_object" },
+        max_tokens: 4000,
+        // response_format: { type: "json_object" }, // 关闭强制 JSON 模式，避免对长文本内容的兼容性问题
       });
 
       const completion = response.choices[0]?.message?.content;
@@ -72,18 +73,35 @@ export class AISummarizer implements ContentSummarizer {
       }
 
       try {
-        const summary = JSON.parse(completion) as Summary;
+        // 尝试从 markdown 代码块中提取 JSON
+        const jsonMatch = completion.match(/```json([\s\S]*?)```/) || completion.match(/```([\s\S]*?)```/);
+        let jsonStr = "";
+
+        if (jsonMatch && jsonMatch[1]) {
+          jsonStr = jsonMatch[1].trim();
+        } else {
+          // 如果没有代码块，尝试寻找第一个 { 和最后一个 }
+          const firstBrace = completion.indexOf('{');
+          const lastBrace = completion.lastIndexOf('}');
+          if (firstBrace !== -1 && lastBrace !== -1) {
+            jsonStr = completion.substring(firstBrace, lastBrace + 1);
+          } else {
+            jsonStr = completion; // 兜底尝试直接解析
+          }
+        }
+
+        const summary = JSON.parse(jsonStr) as Summary;
         if (
           !summary.title ||
           !summary.content
         ) {
-          throw new Error("摘要结果格式不正确");
+          throw new Error("摘要结果格式不正确 (缺少 title 或 content)");
         }
         return summary;
       } catch (error) {
+        logger.error(`JSON Parse Failed. Raw Output: ${completion.substring(0, 200)}...`);
         throw new Error(
-          `解析摘要结果失败: ${
-            error instanceof Error ? error.message : "未知错误"
+          `解析摘要结果失败: ${error instanceof Error ? error.message : "未知错误"
           }`,
         );
       }

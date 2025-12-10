@@ -36,6 +36,7 @@ export enum ImageGeneratorType {
   PDD920_LOGO = "PDD920_LOGO",
   ALIWANX21 = "ALIWANX21",
   ALIWANX_POSTER = "ALIWANX_POSTER",
+  GEMINI = "GEMINI",
 }
 
 /**
@@ -43,11 +44,13 @@ export enum ImageGeneratorType {
  */
 export interface ImageGeneratorTypeMap {
   [ImageGeneratorType.TEXT_LOGO]:
-    import("@src/providers/image-gen/text-logo.ts").TextLogoGenerator;
+  import("@src/providers/image-gen/text-logo.ts").TextLogoGenerator;
   [ImageGeneratorType.PDD920_LOGO]:
-    import("@src/providers/image-gen/pdd920-logo.ts").PDD920LogoGenerator;
+  import("@src/providers/image-gen/pdd920-logo.ts").PDD920LogoGenerator;
   [ImageGeneratorType.ALIWANX21]:
-    import("@src/providers/image-gen/aliyun/aliwanx2.1.image.ts").AliWanX21ImageGenerator;
+  import("@src/providers/image-gen/aliyun/aliwanx2.1.image.ts").AliWanX21ImageGenerator;
   [ImageGeneratorType.ALIWANX_POSTER]:
-    import("@src/providers/image-gen/aliyun/aliwanx-poster.image-generator.ts").AliyunWanxPosterGenerator;
+  import("@src/providers/image-gen/aliyun/aliwanx-poster.image-generator.ts").AliyunWanxPosterGenerator;
+  [ImageGeneratorType.GEMINI]:
+  import("@src/providers/image-gen/gemini/gemini.image-generator.ts").GeminiImageGenerator;
 }

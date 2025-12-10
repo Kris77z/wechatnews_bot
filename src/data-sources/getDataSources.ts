@@ -15,11 +15,9 @@ type SourceConfig = Record<NewsPlatform, SourceItem[]>;
 // 本地源配置
 export const sourceConfigs: SourceConfig = {
   firecrawl: [
-    { identifier: "https://news.ycombinator.com/" },
+    { identifier: "https://www.techflowpost.com/article/index.html" },
   ],
-  twitter: [
-    { identifier: "https://x.com/OpenAIDevs" },
-  ],
+  twitter: [],
 } as const;
 
 interface DbSource {

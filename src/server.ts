@@ -55,7 +55,7 @@ export class JSONRPCServer {
       }
 
       const result = await handler(body.params || {});
-      
+
       return new Response(
         JSON.stringify({
           jsonrpc: "2.0",
@@ -106,12 +106,12 @@ rpcServer.registerRoute("triggerWorkflow", triggerWorkflow);
 // 请求处理器
 const handler = async (req: Request): Promise<Response> => {
   try {
-    // 验证 Authorization 请求头
-    const configManager = ConfigManager.getInstance();
-    const API_KEY = await configManager.get("SERVER_API_KEY");
-
+    // 验证 API Key
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ") || authHeader.split(" ")[1] !==  API_KEY) {
+    // const serverApiKey = await ConfigManager.getInstance().get("SERVER_API_KEY");
+    const serverApiKey = "sk-test-123456"; // 临时硬编码用于测试
+
+    if (!authHeader || !authHeader.startsWith("Bearer ") || authHeader.split(" ")[1] !== serverApiKey) {
       return new Response(
         JSON.stringify({
           jsonrpc: "2.0",
@@ -125,18 +125,16 @@ const handler = async (req: Request): Promise<Response> => {
         }),
         {
           status: 401,
-          headers: {
-            "Content-Type": "application/json",
-          }
-        }
+          headers: { "Content-Type": "application/json" },
+        },
       );
     }
 
     const url = new URL(req.url);
-    
+
     // 规范化路径（移除开头和结尾的斜杠，处理可能的错误格式）
     const normalizedPath = url.pathname.replace(/^\/+|\/+$/g, "");
-    
+
     // 只处理 api/workflow 路径的请求
     if (normalizedPath === "api/workflow") {
       return await rpcServer.handleRequest(req);
